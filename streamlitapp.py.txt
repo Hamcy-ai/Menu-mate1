@@ -1,0 +1,143 @@
+import streamlit as st
+from datetime import datetime
+import pytz
+from collections import defaultdict
+
+Set timezone to Cyprus
+cyprus_tz = pytz.timezone('Europe/Nicosia')
+now = datetime.now(cyprus_tz)
+current_hour = now.hour
+
+Menu time windows
+def get_menu_type(hour):
+if 8 <= hour < 12:
+return "Brunch"
+elif 12 <= hour < 17:
+return "Lunch"
+elif 17 <= hour < 23:
+return "Dinner"
+else:
+return "Closed"
+
+menu_type = get_menu_type(current_hour)
+
+Initialize session state
+if 'orders' not in st.session_state:
+st.session_state.orders = defaultdict(int)
+if 'feedback_shown' not in st.session_state:
+st.session_state.feedback_shown = False
+
+Full menu data
+menu = {
+"Brunch": {
+"Avocado Toast": (8.50, "Sourdough, smashed avocado, cherry tomatoes, poached egg", "Vegetarian", "Gluten, Eggs"),
+"Buttermilk Pancakes": (9.00, "Maple syrup, fresh berries, whipped cream", "Vegetarian", "Gluten, Dairy, Eggs"),
+"Breakfast Burrito": (10.50, "Scrambled eggs, cheddar, black beans, salsa, flour tortilla", "", "Gluten, Dairy, Eggs"),
+"Tofu Scramble Bowl": (9.00, "Seasoned tofu, sautéed spinach, mushrooms, cherry tomatoes, sweet potato", "Vegan, Gluten-free, Nut-free", ""),
+"Vegan Banana Oat Pancakes": (9.50, "Maple syrup, caramelized banana, coconut cream", "Vegan", "Gluten"),
+"Greek Yogurt Parfait": (7.50, "Honey, granola, seasonal fruit", "Vegetarian", "Dairy, Gluten, May contain Nuts"),
+},
+"Lunch": {
+"Classic Caesar Salad": (9.50, "Romaine, parmesan, croutons, Caesar dressing", "Vegetarian", "Dairy, Gluten, Eggs"),
+"Grilled Chicken Sandwich": (11.00, "Brioche bun, lettuce, tomato, aioli, served with fries", "", "Gluten, Eggs"),
+"Margherita Flatbread": (10.00, "Tomato sauce, mozzarella, fresh basil", "Vegetarian", "Gluten, Dairy"),
+"Vegan Buddha Bowl": (11.00, "Quinoa, roasted veggies, chickpeas, tahini dressing", "Vegan, Gluten-free", "Sesame"),
+"Sweet Potato & Black Bean Wrap": (9.50, "Spinach wrap, avocado, cumin-lime dressing", "Vegan", "Gluten"),
+"Roasted Beet Salad": (9.00, "Arugula, orange slices, toasted seeds, balsamic glaze", "Vegan, Gluten-free, Nut-free", ""),
+},
+"Dinner": {
+"Pan-Seared Salmon": (16.50, "Garlic mashed potatoes, grilled asparagus", "Gluten-free", "Fish, Dairy"),
+"Filet Mignon": (21.00, "6 oz tenderloin, red wine reduction, roasted fingerling potatoes", "Gluten-free", "Dairy"),
+"Wild Mushroom Risotto": (14.00, "Arborio rice, parmesan, truffle oil", "Vegetarian, Gluten-free", "Dairy"),
+"Pasta Primavera": (12.50, "Penne, seasonal vegetables, olive oil, fresh herbs", "Vegetarian", "Gluten"),
+"Stuffed Bell Peppers": (13.00, "Rice, lentils, tomato sauce, vegan cheese", "Vegan, Gluten-free, Nut-free", ""),
+"Vegan Thai Curry": (14.00, "Coconut milk, tofu, seasonal veggies, jasmine rice", "Vegan, Gluten-free", "Soy"),
+},
+"Drinks": {
+"Espresso": (2.00, "", "", ""),
+"Cappuccino": (3.00, "Alt milks: oat, almond +€0.50", "", ""),
+"Latte": (3.20, "", "", ""),
+"Herbal Tea": (2.50, "Chamomile, Mint, Green, Rooibos", "", ""),
+"Fresh Lemonade": (3.50, "classic or strawberry", "Gluten-free", ""),
+"Iced Tea": (3.00, "sweet or unsweet", "Gluten-free", ""),
+"Sparkling Water": (2.50, "", "", ""),
+"Cola / Diet Cola": (2.50, "", "", ""),
+"Mimosa": (6.00, "", "", ""),
+"Bloody Mary": (7.50, "", "", "Celery"),
+"Classic Mojito": (8.00, "", "", "Mint"),
+"Margarita": (8.50, "", "", "Citrus"),
+}
+}
+
+UI
+st.title("Hi again! I’m Menu Mate—your virtual waiter!")
+st.write(f"The current time in Cyprus is {now.strftime('%I:%M %p')}, so it is {menu_type} time.")
+
+Question cards (once per session)
+if 'questions_shown' not in st.session_state:
+st.session_state.questions_shown = True
+col1, col2 = st.columns(2)
+with col1:
+st.button("🟩 Got anything fully vegan?")
+st.button("🥩 What’s your best meat dish?")
+with col2:
+st.button("🍸 Do you have any vodka based drinks?")
+st.button("⭐️ What’s your most popular item?")
+
+Show menu
+def display_menu_section(section):
+for item, (price, desc, tags, allergens) in menu[section].items():
+st.write(f"{item} – €{price:.2f}")
+st.caption(desc)
+if tags:
+st.markdown(f"{tags}")
+if allergens:
+st.markdown(f"⚠️ Contains: {allergens}")
+if st.button(f"Order {item}"):
+st.session_state.orders[item] += 1
+st.success(f"Ordered: {item}")
+
+if menu_type in menu:
+display_menu_section(menu_type)
+elif menu_type == "Closed":
+st.warning("The kitchen is currently closed. Here are some drinks and snacks available:")
+display_menu_section("Drinks")
+
+Always show drinks
+with st.expander("🥤 Drinks Menu (Always Available)"):
+display_menu_section("Drinks")
+
+Show most popular items
+if any(st.session_state.orders.values()):
+st.subheader("🔥 What's Hot")
+popular = sorted(st.session_state.orders.items(), key=lambda x: x[1], reverse=True)[:3]
+for item, count in popular:
+st.write(f"{item} – ordered {count} time(s)")
+
+Show bill
+if st.button("📋 Request the Bill"):
+total = 0.0
+st.subheader("Your Bill")
+st.markdown("| Qty | Item | Price |")
+st.markdown("|-----|------|--------|")
+for item, qty in st.session_state.orders.items():
+price = next((v[0] for m in menu.values() for k, v in m.items() if k == item), 0.0)
+st.markdown(f"| {qty} | {item} | €{price * qty:.2f} |")
+total += price * qty
+st.markdown(f"| | Total | €{total:.2f} |")
+
+css
+
+
+# Feedback form
+if not st.session_state.feedback_shown:
+    st.subheader("We’d love to hear from you.")
+    st.write("Before you go, please take a moment to rate your experience today:")
+    overall = st.radio("**How would you rate your overall experience?**", ["Poor", "Fair", "Excellent"])
+    accuracy = st.radio("**How would you rate Menu Mate’s assistance?**", ["Inaccurate", "Satisfactory", "Accurate"])
+    ease = st.radio("**How easy was it to use Menu Mate today?**", ["Difficult", "Reasonable", "Effortless"])
+    feedback = st.text_area("⬜ Write your feedback here...")
+    if st.button("Submit Feedback"):
+        st.success("Thanks for your feedback!")
+        st.session_state.feedback_shown = True
+    st.button("⏭️ Skip Feedback", on_click=lambda: st.session_state.update({"feedback_shown": True}))
